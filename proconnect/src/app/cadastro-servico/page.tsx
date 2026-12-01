@@ -5,9 +5,11 @@ import Link from "next/link";
 import { createServico, uploadImagemServico, uploadPortfolioServico } from "@/service/servicoService";
 import { getCategorias } from "@/service/categoriaService";
 import { getMe } from "@/service/userService";
+import { PORTFOLIO_ACCEPT, isVideoFile, validatePortfolioFile } from "@/utils/media";
 import type { Categoria } from "@/interfaces/CategoriaProps";
 import styles from "./Cadproduto.module.css";
-import { FaArrowLeft, FaCamera, FaImages, FaPlus, FaTrash, FaStar, FaInfoCircle, FaListUl, FaCommentDots } from "react-icons/fa";
+import { FaArrowLeft, FaCamera, FaImages, FaPlus, FaTrash, FaStar, FaInfoCircle, FaListUl, FaCommentDots, FaPlay } from "react-icons/fa";
+import toast from "react-hot-toast";
 import SelectCategoria from "@/components/ui/SelectCategoria";
 
 export default function CadastroServicoPage() {
@@ -21,7 +23,7 @@ export default function CadastroServicoPage() {
   const [fotoCapa, setFotoCapa] = useState<File | null>(null);
   const [previewCapa, setPreviewCapa] = useState<string | null>(null);
   const [fotosPortfolio, setFotosPortfolio] = useState<File[]>([]);
-  const [previewsPortfolio, setPreviewsPortfolio] = useState<string[]>([]);
+  const [previewsPortfolio, setPreviewsPortfolio] = useState<{ url: string; isVideo: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [usuarioAtual, setUsuarioAtual] = useState<any>(null);
@@ -169,19 +171,44 @@ export default function CadastroServicoPage() {
 
                 <div className={styles.formGroup}>
                   <label className={styles.label}>
-                    <FaImages /> Portfólio (Máx {limiteFotos} fotos) 
-                    {!isPremium && <span style={{ fontSize: '0.8rem', color: '#8B2CF5', marginLeft: '10px' }}>Seja Premium para envios ilimitados!</span>}
+                    <FaImages /> Portfólio — Fotos e Vídeos (Máx {limiteFotos} mídias)
+                    {!isPremium && (
+                      <span style={{ fontSize: '0.8rem', color: '#8B2CF5', marginLeft: '10px' }}>
+                        Plano Gratuito: até 3 fotos/vídeos. Seja Premium para portfólio ampliado!
+                      </span>
+                    )}
                   </label>
-                  <input type="file" accept="image/*" multiple onChange={e => {
-                    if (e.target.files) {
-                      const files = Array.from(e.target.files).slice(0, limiteFotos);
-                      if (e.target.files.length > limiteFotos) {
-                        alert(`O seu plano atual permite no máximo ${limiteFotos} fotos no portfólio.`);
+                  <input
+                    type="file"
+                    accept={PORTFOLIO_ACCEPT}
+                    multiple
+                    onChange={e => {
+                      if (e.target.files) {
+                        const selecionados = Array.from(e.target.files);
+                        const validos: File[] = [];
+                        for (const f of selecionados) {
+                          const erro = validatePortfolioFile(f);
+                          if (erro) {
+                            toast.error(`${f.name}: ${erro}`);
+                          } else {
+                            validos.push(f);
+                          }
+                        }
+
+                        if (validos.length > limiteFotos) {
+                          toast.error(`O seu plano atual permite no máximo ${limiteFotos} mídias (fotos ou vídeos) no portfólio.`);
+                        }
+                        const limitados = validos.slice(0, limiteFotos);
+                        setFotosPortfolio(limitados);
+                        setPreviewsPortfolio(
+                          limitados.map(f => ({
+                            url: URL.createObjectURL(f),
+                            isVideo: isVideoFile(f),
+                          }))
+                        );
                       }
-                      setFotosPortfolio(files);
-                      setPreviewsPortfolio(files.map(f => URL.createObjectURL(f)));
-                    }
-                  }} />
+                    }}
+                  />
                 </div>
 
                 <button type="submit" className={styles.submitButton} disabled={loading}>
@@ -210,7 +237,18 @@ export default function CadastroServicoPage() {
                       A partir de: <strong>R$ {precos.length > 0 ? Math.min(...precos.map(p => p.precificacao)).toFixed(2) : "0.00"}</strong>
                     </p>
                     <div className={styles.portfolioMini}>
-                      {previewsPortfolio.map((url, i) => <img key={i} src={url} alt="Portfolio" />)}
+                      {previewsPortfolio.map((item, i) =>
+                        item.isVideo ? (
+                          <div key={i} style={{ position: "relative", width: 45, height: 45, borderRadius: 6, overflow: "hidden", background: "#000" }}>
+                            <video src={item.url} muted playsInline style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.35)", color: "#fff" }}>
+                              <FaPlay size={10} />
+                            </span>
+                          </div>
+                        ) : (
+                          <img key={i} src={item.url} alt="Portfolio" />
+                        )
+                      )}
                     </div>
                   </div>
                 </div>

@@ -23,7 +23,14 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const token = await loginUser({ email, senha: password });
+      // Limpa qualquer token antigo/expirado antes de autenticar
+      localStorage.removeItem("token");
+      Cookies.remove("token", { path: "/" });
+
+      const token = await loginUser({ email: email.trim(), senha: password });
+      if (!token) {
+        throw new Error("Token de autenticação não retornado pelo servidor.");
+      }
       
       // ✅ ESSENCIAL: Salva no Cookie para o Middleware ler no servidor
       Cookies.set("token", token, { expires: 7, path: '/' }); 
@@ -39,7 +46,7 @@ export default function LoginPage() {
       window.location.href = "/Busca-profissionais";
 
     } catch (error: any) {
-      toast.error(error.message || "E-mail ou senha inválidos.");
+      toast.error(error?.message || "E-mail ou senha inválidos.");
     } finally {
       setLoading(false);
     }

@@ -1,9 +1,17 @@
 "use client";
-import { useState, ChangeEvent } from "react";
-import { uploadFotoPortfolio } from "@/service/portfolioService";
+import { useState, useEffect, ChangeEvent } from "react";
+import {
+  uploadFotoPortfolio,
+  getPortfolioByServico,
+} from "@/service/portfolioService";
+import {
+  PORTFOLIO_ACCEPT,
+  isVideoFile,
+  validatePortfolioFile,
+} from "@/utils/media";
 import toast from "react-hot-toast";
 import styles from "./UploadPortfolio.module.css";
-import { FaCloudUploadAlt, FaSpinner } from "react-icons/fa";
+import { FaCloudUploadAlt, FaSpinner, FaVideo, FaImage } from "react-icons/fa";
 
 interface UploadPortfolioProps {
   servicoId: number;
@@ -11,55 +19,76 @@ interface UploadPortfolioProps {
   isPremium?: boolean;
 }
 
-export default function UploadPortfolio({ servicoId, onUploadSuccess, isPremium = false }: UploadPortfolioProps) {
+export default function UploadPortfolio({
+  servicoId,
+  onUploadSuccess,
+  isPremium = false,
+}: UploadPortfolioProps) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [isVideo, setIsVideo] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Quando o utilizador escolhe uma imagem
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const selectedFile = e.target.files[0];
+      const erroValidacao = validatePortfolioFile(selectedFile);
+      if (erroValidacao) {
+        toast.error(erroValidacao);
+        e.target.value = "";
+        return;
+      }
+
+      if (preview) URL.revokeObjectURL(preview);
       setFile(selectedFile);
-      
-      // Cria um URL temporário para mostrar um preview da imagem
-      const objectUrl = URL.createObjectURL(selectedFile);
-      setPreview(objectUrl);
+      setIsVideo(isVideoFile(selectedFile));
+      setPreview(URL.createObjectURL(selectedFile));
     }
   };
 
-  // Quando o utilizador clica em "Salvar Foto"
   const handleUpload = async () => {
     if (!file) return;
 
     setLoading(true);
     try {
       if (!isPremium) {
-        // Import getPortfolioByServico inline or globally, but since we didn't import it at the top,
-        // let's do a dynamic import or require, or I will just import it at the top in the next step.
-        const { getPortfolioByServico } = await import("@/service/portfolioService");
-        const currentPhotos = await getPortfolioByServico(servicoId);
-        if (currentPhotos.length >= 3) {
-          toast.error("Limite do plano Gratuito atingido (3 fotos). Seja Premium!");
+        const currentItems = await getPortfolioByServico(servicoId);
+        if (currentItems.length >= 3) {
+          toast.error(
+            "Limite do plano Gratuito atingido (3 mídias entre fotos e vídeos). Seja Premium!"
+          );
           setLoading(false);
           return;
         }
       }
 
       const formData = new FormData();
-      // O nome "file" ou "imagem" depende de como o multer está configurado no teu backend
-      formData.append("imagem", file); 
+      formData.append("imagem", file);
       formData.append("servicoId", String(servicoId));
 
       await uploadFotoPortfolio(formData);
-      
-      toast.success("Foto adicionada ao portfólio!");
+
+      toast.success(
+        isVideo
+          ? "Vídeo adicionado ao portfólio!"
+          : "Foto adicionada ao portfólio!"
+      );
       setFile(null);
+      if (preview) URL.revokeObjectURL(preview);
       setPreview(null);
-      onUploadSuccess(); // Avisa a tela pai para recarregar as imagens
-    } catch (error) {
+      setIsVideo(false);
+      onUploadSuccess();
+    } catch (error: any) {
       console.error("Erro no upload:", error);
-      toast.error("Erro ao enviar a imagem. Tente novamente.");
+      toast.error(
+        error?.message || "Erro ao enviar a mídia. Tente novamente."
+      );
     } finally {
       setLoading(false);
     }
@@ -67,32 +96,70 @@ export default function UploadPortfolio({ servicoId, onUploadSuccess, isPremium 
 
   return (
     <div className={styles.uploadContainer}>
-      <h4>Adicionar nova foto ao portfólio</h4>
-      {!isPremium && <p style={{ fontSize: '0.85rem', color: '#8B2CF5', marginBottom: '1rem' }}>Plano Gratuito: Limite de 3 fotos.</p>}
-      
+      <h4>Adicionar foto ou vídeo ao portfólio</h4>
+      {!isPremium ? (
+        <p style={{ fontSize: "0.85rem", color: "#8B2CF5", marginBottom: "1rem" }}>
+          Plano Gratuito: Limite de 3 mídias (fotos ou vídeos). Vídeos até 50MB.
+        </p>
+      ) : (
+        <p style={{ fontSize: "0.85rem", color: "#10b981", marginBottom: "1rem" }}>
+          Plano Pro: Envie fotos (até 10MB) e vídeos (até 50MB) para destacar seu trabalho.
+        </p>
+      )}
+
       <div className={styles.dropzone}>
-        <input 
-          type="file" 
-          accept="image/*" 
-          onChange={handleFileChange} 
+        <input
+          type="file"
+          accept={PORTFOLIO_ACCEPT}
+          onChange={handleFileChange}
           id={`upload-${servicoId}`}
           className={styles.fileInput}
         />
         <label htmlFor={`upload-${servicoId}`} className={styles.label}>
           <FaCloudUploadAlt size={30} />
-          <span>Clique para escolher uma imagem</span>
+          <span>Clique para escolher uma imagem ou vídeo (MP4, WEBM, MOV)</span>
         </label>
       </div>
 
       {preview && (
         <div className={styles.previewArea}>
-          <img src={preview} alt="Preview" className={styles.previewImage} />
-          <button 
-            onClick={handleUpload} 
+          <div className={styles.mediaTypeTag}>
+            {isVideo ? (
+              <>
+                <FaVideo /> Prévia do vídeo ({(file!.size / (1024 * 1024)).toFixed(1)} MB)
+              </>
+            ) : (
+              <>
+                <FaImage /> Prévia da foto
+              </>
+            )}
+          </div>
+          {isVideo ? (
+            <video
+              src={preview}
+              controls
+              muted
+              playsInline
+              className={styles.previewVideo}
+            />
+          ) : (
+            <img src={preview} alt="Preview" className={styles.previewImage} />
+          )}
+          <button
+            type="button"
+            onClick={handleUpload}
             disabled={loading}
             className={styles.btnUpload}
           >
-            {loading ? <FaSpinner className={styles.spinner} /> : "Salvar Foto no Portfólio"}
+            {loading ? (
+              <>
+                <FaSpinner className={styles.spinner} /> Enviando...
+              </>
+            ) : isVideo ? (
+              "Salvar Vídeo no Portfólio"
+            ) : (
+              "Salvar Foto no Portfólio"
+            )}
           </button>
         </div>
       )}

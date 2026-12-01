@@ -17,6 +17,7 @@ export default function MeusServicosPage() {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedServico, setSelectedServico] = useState<Servico | null>(null);
+  const [isPremium, setIsPremium] = useState<boolean>(false);
 
   // Busca inicial dos serviços do usuário logado
   useEffect(() => {
@@ -29,6 +30,7 @@ export default function MeusServicosPage() {
 
       try {
         const currentUser = await getMe();
+        setIsPremium(currentUser?.plano === "premium");
         const todosServicos = await getServicos();
 
         // Filtra para exibir apenas o que pertence ao ID do usuário logado
@@ -171,6 +173,7 @@ export default function MeusServicosPage() {
           servico={selectedServico}
           onClose={closeModal}
           onSave={handleSave}
+          isPremium={isPremium}
         />
       )}
     </div>

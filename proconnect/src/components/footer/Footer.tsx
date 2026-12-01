@@ -1,8 +1,13 @@
 import React from 'react';
-import { Mail, MessageCircle, Globe } from 'lucide-react';
+import { Mail, Globe } from 'lucide-react';
 import { FiInstagram } from 'react-icons/fi';
+import { FaWhatsapp } from 'react-icons/fa';
 import styles from './Footer.module.css';
 import { usePathname } from 'next/navigation';
+import {
+  PROCONNECT_WHATSAPP_DISPLAY,
+  getSupportWhatsAppUrl,
+} from '@/config/support';
 
 const Footer = () => {
   const pathname = usePathname();
@@ -32,9 +37,14 @@ const Footer = () => {
                 </a>
               </li>
               <li>
-                <span className={styles.disabledLink}>
-                  <MessageCircle size={18} /> WhatsApp (Em breve)
-                </span>
+                <a
+                  href={getSupportWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.link}
+                >
+                  <FaWhatsapp size={18} color="#25D366" /> Suporte WhatsApp: {PROCONNECT_WHATSAPP_DISPLAY}
+                </a>
               </li>
             </ul>
           </div>

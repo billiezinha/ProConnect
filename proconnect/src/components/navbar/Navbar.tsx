@@ -55,6 +55,11 @@ export default function Navbar() {
             <span className={styles.desktopText}>Explorar</span>
           </Link>
 
+          <Link href="/planos" className={styles.navLink}>
+            <FaStar className={styles.alwaysIcon} style={{ color: "#ffc107" }} />
+            <span className={styles.desktopText}>Planos</span>
+          </Link>
+
 
 
           <Link href="/favoritos" className={styles.navLink}>

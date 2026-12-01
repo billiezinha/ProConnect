@@ -6,9 +6,17 @@ import styles from "./page.module.css";
 import { 
   FaUserCircle, FaStar, FaEye, FaWhatsapp, FaHeart, FaTrophy,
   FaComments, FaCheckCircle, FaChartLine, FaExclamationCircle,
-  FaCalendarAlt, FaHistory, FaLock, FaArrowUp, FaArrowDown
+  FaCalendarAlt, FaHistory, FaLock, FaArrowUp, FaArrowDown, FaSyncAlt
 } from "react-icons/fa";
+import toast from "react-hot-toast";
 import { getMe } from "@/service/userService";
+import {
+  getMinhaAssinatura,
+  criarAssinatura,
+  formatarDataBR,
+  StatusAssinaturaResponse,
+  AssinaturaTipo,
+} from "@/service/assinaturaService";
 import { getDashboard, DashboardResponse } from "@/service/dashboardService";
 import type { User } from "@/interfaces/UserProps";
 import { LoadingProfile } from "@/components/loading/Loading";
@@ -16,15 +24,26 @@ import { LoadingProfile } from "@/components/loading/Loading";
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [assinaturaInfo, setAssinaturaInfo] = useState<StatusAssinaturaResponse | null>(null);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [renewing, setRenewing] = useState<AssinaturaTipo | null>(null);
   const [periodo, setPeriodo] = useState<"hoje" | "semana" | "mes" | "ano">("mes");
 
   useEffect(() => {
     async function loadData() {
       setLoading(true);
       try {
-        const userData = await getMe();
+        const [userData, statusAssinatura] = await Promise.all([
+          getMe(),
+          getMinhaAssinatura().catch(() => null),
+        ]);
+
+        if (statusAssinatura) {
+          userData.plano = statusAssinatura.plano;
+          setAssinaturaInfo(statusAssinatura);
+        }
+
         setUser(userData);
 
         if (userData.plano === "premium") {
@@ -41,34 +60,90 @@ export default function DashboardPage() {
     loadData();
   }, [periodo, router]);
 
+  const handleRenovar = async (tipo: AssinaturaTipo) => {
+    setRenewing(tipo);
+    try {
+      const resp = await criarAssinatura(tipo);
+      if (resp?.url) {
+        toast.success("Redirecionando para renovação segura...");
+        window.location.href = resp.url;
+      } else {
+        throw new Error("URL de pagamento não retornada.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Erro ao iniciar renovação.");
+      setRenewing(null);
+    }
+  };
+
   if (loading && !data) {
     return <LoadingProfile />;
   }
 
-  // TELA DE BLOQUEIO SE NÃO FOR PREMIUM
+  // TELA DE BLOQUEIO SE NÃO FOR PREMIUM (DIFERENCIA EXPIRADO VS NUNCA ASSINOU)
   if (user?.plano !== "premium") {
+    const expirou = assinaturaInfo?.statusAssinatura === "expirada";
+    const tipoAnterior =
+      assinaturaInfo?.ultimaAssinatura?.tipo === "anual" ? "Anual" : "Mensal";
+
     return (
       <div className={styles.deniedContainer}>
         <div className={styles.deniedCard}>
           <FaLock className={styles.deniedIcon} />
-          <h2>Acesso Exclusivo Premium</h2>
-          <p>
-            O Dashboard do Profissional é uma ferramenta avançada disponível apenas para assinantes do plano Pro.
-            Faça o upgrade agora para ter acesso a métricas, estatísticas e muito mais!
-          </p>
-          <button 
-            className={styles.upgradeBtn}
-            onClick={() => router.push("/#planos")}
-          >
-            <FaStar /> Assinar o Plano Pro
-          </button>
-          <br />
-          <button 
-            className={styles.backBtn}
-            onClick={() => router.push("/perfil")}
-          >
-            Voltar para o meu Perfil
-          </button>
+          <h2>{expirou ? "Seu Plano Premium Expirou" : "Acesso Exclusivo Premium"}</h2>
+          {expirou ? (
+            <>
+              <p>
+                Seu <strong>Plano {tipoAnterior}</strong> encerrou em{" "}
+                <strong>{formatarDataBR(assinaturaInfo?.ultimaAssinatura?.expiraEm)}</strong> e
+                sua conta retornou ao Plano Gratuito. Renove agora para voltar a acompanhar suas
+                métricas, ranking e insights!
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "12px" }}>
+                <button
+                  className={styles.upgradeBtn}
+                  onClick={() => handleRenovar("mensal")}
+                  disabled={renewing !== null}
+                >
+                  <FaSyncAlt /> {renewing === "mensal" ? "Redirecionando..." : "Renovar Plano Mensal (R$ 29,90/mês)"}
+                </button>
+                <button
+                  className={styles.upgradeBtn}
+                  style={{ background: "linear-gradient(135deg, #ffc107, #f59e0b)", color: "#111" }}
+                  onClick={() => handleRenovar("anual")}
+                  disabled={renewing !== null}
+                >
+                  <FaStar /> {renewing === "anual" ? "Redirecionando..." : "Renovar Plano Anual (R$ 269,90/ano)"}
+                </button>
+              </div>
+              <button
+                className={styles.backBtn}
+                onClick={() => router.push("/gerenciar-assinatura")}
+              >
+                Ver detalhes da minha assinatura
+              </button>
+            </>
+          ) : (
+            <>
+              <p>
+                O Dashboard do Profissional é uma ferramenta avançada disponível apenas para assinantes do plano Pro.
+                Faça o upgrade agora para ter acesso a métricas, estatísticas e muito mais!
+              </p>
+              <button 
+                className={styles.upgradeBtn}
+                onClick={() => router.push("/planos")}
+              >
+                <FaStar /> Assinar o Plano Pro
+              </button>
+              <br />
+              <button 
+                className={styles.backBtn}
+                onClick={() => router.push("/perfil")}
+              >
+                Voltar para o meu Perfil
+              </button>
+            </>
+          )}
         </div>
       </div>
     );

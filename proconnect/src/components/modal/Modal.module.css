@@ -117,10 +117,40 @@
 }
 
 .fotoWrapper {
+  position: relative;
   aspect-ratio: 1/1;
   border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
+  background: #0f172a;
+}
+
+.videoPlayBadge {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  pointer-events: none;
+}
+
+.videoPlayBadge svg {
+  background: rgba(139, 44, 245, 0.9);
+  width: 34px;
+  height: 34px;
+  padding: 9px;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.videoAmpliado {
+  max-width: 90%;
+  max-height: 85%;
+  border-radius: 12px;
+  background: #000;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.65);
 }
 
 .foto {

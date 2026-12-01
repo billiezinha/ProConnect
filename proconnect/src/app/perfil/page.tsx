@@ -1,23 +1,34 @@
 "use client";
-import { useState, useEffect, useRef, ChangeEvent } from "react";
+import { useState, useEffect, useRef, ChangeEvent, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { getMe, uploadFotoPerfil, updateMe, deleteAccount } from "@/service/userService";
+import { getMinhaAssinatura, formatarDataBR, StatusAssinaturaResponse } from "@/service/assinaturaService";
+import { getSupportWhatsAppUrl } from "@/config/support";
 import type { User } from "@/interfaces/UserProps";
 import styles from "./page.module.css";
 import { useSearchParams } from "next/navigation";
 import { 
   FaUserCircle, FaPhone, FaMapMarkerAlt, 
   FaEdit, FaSignOutAlt, FaBriefcase, FaPlusCircle, FaCamera, FaCheckCircle, FaTimesCircle, FaStar,
-  FaTrash, FaHistory, FaCreditCard
+  FaTrash, FaHistory, FaCreditCard, FaExclamationTriangle, FaSyncAlt, FaWhatsapp
 } from "react-icons/fa";
 import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import { LoadingProfile } from "@/components/loading/Loading";
 
 export default function PerfilPage() {
+  return (
+    <Suspense fallback={<LoadingProfile />}>
+      <PerfilPageContent />
+    </Suspense>
+  );
+}
+
+function PerfilPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [user, setUser] = useState<User | null>(null);
+  const [assinaturaInfo, setAssinaturaInfo] = useState<StatusAssinaturaResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -34,14 +45,18 @@ export default function PerfilPage() {
 
   const carregarUtilizador = async () => {
     try {
-      const userData = await getMe();
-      
-      // Mock do plano Pro se vier do redirecionamento
-      if (searchParams.get('sucesso_plano') === 'true') {
-        userData.plano = "premium";
+      const [userData, statusAssinatura] = await Promise.all([
+        getMe(),
+        getMinhaAssinatura().catch(() => null),
+      ]);
+
+      // Sincroniza o plano com a resposta real da assinatura (se expirou, volta para free)
+      if (statusAssinatura) {
+        userData.plano = statusAssinatura.plano;
       }
 
       setUser(userData);
+      setAssinaturaInfo(statusAssinatura);
       setEditNome(userData.nome || "");
       setEditTelefone(userData.telefone || "");
       setEditCidade(userData.cidade || "");
@@ -203,6 +218,107 @@ export default function PerfilPage() {
         </aside>
 
         <main className={styles.content}>
+          {/* ALERTA DE PLANO EXPIRADO — PEDE RENOVAÇÃO */}
+          {assinaturaInfo?.statusAssinatura === "expirada" && (
+            <section
+              className={styles.card}
+              style={{
+                marginBottom: "20px",
+                border: "1px solid rgba(244, 67, 54, 0.5)",
+                background: "rgba(244, 67, 54, 0.08)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "16px",
+                  flexWrap: "wrap",
+                  padding: "18px 20px",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "12px", flex: 1 }}>
+                  <FaExclamationTriangle size={22} color="#ff6b6b" style={{ marginTop: "2px", flexShrink: 0 }} />
+                  <div>
+                    <h3 style={{ margin: "0 0 4px 0", color: "#ff6b6b", fontSize: "1.05rem" }}>
+                      Seu Plano Premium ({assinaturaInfo.ultimaAssinatura?.tipo === "anual" ? "Anual" : "Mensal"}) encerrou!
+                    </h3>
+                    <p style={{ margin: 0, color: "#cbd5e1", fontSize: "0.92rem", lineHeight: 1.45 }}>
+                      Vencido em{" "}
+                      <strong>{formatarDataBR(assinaturaInfo.ultimaAssinatura?.expiraEm)}</strong>.
+                      Sua conta retornou ao <strong>Plano Gratuito</strong>. Renove para voltar ao destaque Ouro e acessar o Dashboard.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => router.push("/gerenciar-assinatura")}
+                  style={{
+                    background: "linear-gradient(135deg, #ffc107, #f59e0b)",
+                    color: "#111",
+                    border: "none",
+                    padding: "11px 18px",
+                    borderRadius: "8px",
+                    fontWeight: "bold",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  <FaSyncAlt /> Renovar Plano
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* ALERTA DE PLANO PRÓXIMO DO VENCIMENTO */}
+          {assinaturaInfo?.statusAssinatura === "ativa" && assinaturaInfo.proximoVencimento && (
+            <section
+              className={styles.card}
+              style={{
+                marginBottom: "20px",
+                border: "1px solid rgba(255, 193, 7, 0.5)",
+                background: "rgba(255, 193, 7, 0.08)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "16px",
+                  flexWrap: "wrap",
+                  padding: "16px 20px",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1 }}>
+                  <FaExclamationTriangle size={20} color="#ffc107" style={{ flexShrink: 0 }} />
+                  <p style={{ margin: 0, color: "#e2e8f0", fontSize: "0.92rem" }}>
+                    Seu <strong>Plano {assinaturaInfo.assinatura?.tipo === "anual" ? "Anual" : "Mensal"}</strong> vence em{" "}
+                    <strong>{assinaturaInfo.diasRestantes} dia(s)</strong> (
+                    {formatarDataBR(assinaturaInfo.assinatura?.expiraEm)}).
+                  </p>
+                </div>
+                <button
+                  onClick={() => router.push("/gerenciar-assinatura")}
+                  style={{
+                    background: "#8b2cf5",
+                    color: "#fff",
+                    border: "none",
+                    padding: "9px 14px",
+                    borderRadius: "8px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Ver Assinatura
+                </button>
+              </div>
+            </section>
+          )}
+
           <section className={styles.card}>
             <div className={styles.cardHeader}>
               <h3><FaUserCircle /> Dados Pessoais</h3>
@@ -234,7 +350,7 @@ export default function PerfilPage() {
                 <FaStar style={{ color: '#ffc107' }} /><h4>Meu Dashboard</h4>
               </div>
             ) : (
-              <div onClick={() => router.push("/#planos")} className={`${styles.actionCard} ${styles.actionCardPro}`}>
+              <div onClick={() => router.push("/planos")} className={`${styles.actionCard} ${styles.actionCardPro}`}>
                 <FaStar style={{ color: '#ffc107' }} /><h4>Plano Pro</h4>
               </div>
             )}
@@ -242,11 +358,28 @@ export default function PerfilPage() {
             <div onClick={() => router.push("/historico-pagamentos")} className={styles.actionCard}>
               <FaHistory /><h4>Histórico de Pagamentos</h4>
             </div>
-            {user?.plano === "premium" && (
+            {(user?.plano === "premium" || assinaturaInfo?.ultimaAssinatura) && (
               <div onClick={() => router.push("/gerenciar-assinatura")} className={styles.actionCard}>
-                <FaCreditCard /><h4>Gerenciar Assinatura</h4>
+                <FaCreditCard />
+                <h4>
+                  {assinaturaInfo?.statusAssinatura === "expirada"
+                    ? "Renovar Assinatura"
+                    : "Gerenciar Assinatura"}
+                </h4>
               </div>
             )}
+            <a
+              href={getSupportWhatsAppUrl(
+                `Olá! Sou ${user?.nome || "usuário"} (${user?.email || ""}) e preciso de suporte no ProConnect${user?.plano === "premium" ? " (Cliente PRO)" : ""}.`
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.actionCard}
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
+              <FaWhatsapp style={{ color: "#25D366" }} />
+              <h4>Suporte WhatsApp</h4>
+            </a>
           </div>
 
           <section className={styles.card} style={{ marginTop: '20px', border: '1px solid rgba(244, 67, 54, 0.3)' }}>

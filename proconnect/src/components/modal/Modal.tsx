@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { getPortfolioByServico } from "@/service/portfolioService";
+import { getPortfolioByServico, PortfolioFoto } from "@/service/portfolioService";
 import { getAvaliacoesByServico, ResumoAvaliacao } from "@/service/avaliacaoService";
 import { registrarContato } from "@/service/contatoWhatsappService";
 import { criarServicoRealizado } from "@/service/servicoRealizadoService";
+import { isVideoPortfolioItem } from "@/utils/media";
 import styles from "./Modal.module.css";
-// ✅ Importados ícones de navegação e whatsapp
-import { FaTimes, FaChevronLeft, FaChevronRight, FaStar, FaRegStar, FaStarHalfAlt, FaWhatsapp, FaComments } from "react-icons/fa"; 
+// ✅ Importados ícones de navegação, play e whatsapp
+import { FaTimes, FaChevronLeft, FaChevronRight, FaStar, FaRegStar, FaStarHalfAlt, FaWhatsapp, FaComments, FaPlay } from "react-icons/fa"; 
 import api from '@/service/api';
 import { getMe } from '@/service/userService';
 
@@ -20,7 +21,7 @@ interface ModalProps {
 
 export default function Modal({ profissional, onClose, onOpenChat, isMeuServico }: ModalProps) {
   const router = useRouter();
-  const [fotos, setFotos] = useState<{ id: number; url: string }[]>([]);
+  const [fotos, setFotos] = useState<PortfolioFoto[]>([]);
   const [resumo, setResumo] = useState<ResumoAvaliacao | null>(null);
   const [loading, setLoading] = useState(true);
   
@@ -195,14 +196,36 @@ export default function Modal({ profissional, onClose, onOpenChat, isMeuServico 
               <p className={styles.loadingText}>Carregando galeria...</p>
             ) : fotos.length > 0 ? (
               <div className={styles.gridPortfolio}>
-                {fotos.map((f, index) => (
-                  <div key={f.id} className={styles.fotoWrapper} onClick={() => setFotoIndex(index)}>
-                    <img src={f.url} className={styles.foto} alt="Trabalho" />
-                  </div>
-                ))}
+                {fotos.map((f, index) => {
+                  const ehVideo = isVideoPortfolioItem(f);
+                  return (
+                    <div
+                      key={f.id}
+                      className={styles.fotoWrapper}
+                      onClick={() => setFotoIndex(index)}
+                    >
+                      {ehVideo ? (
+                        <>
+                          <video
+                            src={f.url}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className={styles.foto}
+                          />
+                          <div className={styles.videoPlayBadge}>
+                            <FaPlay size={14} />
+                          </div>
+                        </>
+                      ) : (
+                        <img src={f.url} className={styles.foto} alt="Trabalho" />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              <p className={styles.noData}>Nenhuma foto disponível.</p>
+              <p className={styles.noData}>Nenhuma foto ou vídeo disponível.</p>
             )}
           </div>
 
@@ -273,12 +296,24 @@ export default function Modal({ profissional, onClose, onOpenChat, isMeuServico 
               </>
             )}
 
-            <img 
-              src={fotos[fotoIndex].url} 
-              alt="Imagem ampliada" 
-              className={styles.imagemAmpliada} 
-              onClick={(e) => e.stopPropagation()}
-            />
+            {isVideoPortfolioItem(fotos[fotoIndex]) ? (
+              <video
+                key={fotos[fotoIndex].id}
+                src={fotos[fotoIndex].url}
+                controls
+                autoPlay
+                playsInline
+                className={styles.videoAmpliado}
+                onClick={(e) => e.stopPropagation()}
+              />
+            ) : (
+              <img 
+                src={fotos[fotoIndex].url} 
+                alt="Imagem ampliada" 
+                className={styles.imagemAmpliada} 
+                onClick={(e) => e.stopPropagation()}
+              />
+            )}
           </div>
         )}
       </div>

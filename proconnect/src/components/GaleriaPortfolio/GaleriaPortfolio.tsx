@@ -1,8 +1,13 @@
 "use client";
 import { useState, useEffect } from "react";
-import { getPortfolioByServico, deleteFotoPortfolio, PortfolioFoto } from "@/service/portfolioService";
+import {
+  getPortfolioByServico,
+  deleteFotoPortfolio,
+  PortfolioFoto,
+} from "@/service/portfolioService";
+import { isVideoPortfolioItem } from "@/utils/media";
 import styles from "./GaleriaPortfolio.module.css";
-import { FaTrash, FaTimes } from "react-icons/fa";
+import { FaTrash, FaTimes, FaPlay, FaVideo } from "react-icons/fa";
 import toast from "react-hot-toast";
 
 interface GaleriaPortfolioProps {
@@ -10,19 +15,24 @@ interface GaleriaPortfolioProps {
   isOwner?: boolean;
 }
 
-export default function GaleriaPortfolio({ servicoId, isOwner }: GaleriaPortfolioProps) {
-  const [fotos, setFotos] = useState<PortfolioFoto[]>([]);
+export default function GaleriaPortfolio({
+  servicoId,
+  isOwner,
+}: GaleriaPortfolioProps) {
+  const [itens, setItens] = useState<PortfolioFoto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [fotoAmpliada, setFotoAmpliada] = useState<string | null>(null);
+  const [midiaAmpliada, setMidiaAmpliada] = useState<PortfolioFoto | null>(
+    null
+  );
 
   useEffect(() => {
-    carregarFotos();
+    carregarMidias();
   }, [servicoId]);
 
-  const carregarFotos = async () => {
+  const carregarMidias = async () => {
     try {
       const data = await getPortfolioByServico(servicoId);
-      setFotos(data);
+      setItens(data);
     } catch (error) {
       console.error(error);
     } finally {
@@ -30,53 +40,117 @@ export default function GaleriaPortfolio({ servicoId, isOwner }: GaleriaPortfoli
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent, fotoId: number) => {
-    e.stopPropagation(); // Evita abrir o modal da foto
-    if (!confirm("Tem certeza que deseja excluir esta foto?")) return;
+  const handleDelete = async (e: React.MouseEvent, item: PortfolioFoto) => {
+    e.stopPropagation();
+    const ehVideo = isVideoPortfolioItem(item);
+    if (
+      !confirm(
+        ehVideo
+          ? "Tem certeza que deseja excluir este vídeo?"
+          : "Tem certeza que deseja excluir esta foto?"
+      )
+    ) {
+      return;
+    }
     try {
-      await deleteFotoPortfolio(fotoId);
-      toast.success("Foto removida!");
-      carregarFotos();
-    } catch (error) {
-      toast.error("Erro ao remover foto.");
+      await deleteFotoPortfolio(item.id);
+      toast.success(ehVideo ? "Vídeo removido!" : "Foto removida!");
+      carregarMidias();
+    } catch {
+      toast.error("Erro ao remover mídia.");
     }
   };
 
-  if (loading) return <p className={styles.empty}>A carregar galeria...</p>;
-  if (fotos.length === 0) return <p className={styles.empty}>Nenhuma foto adicionada.</p>;
+  if (loading) return <p className={styles.empty}>Carregando galeria...</p>;
+  if (itens.length === 0)
+    return (
+      <p className={styles.empty}>Nenhuma foto ou vídeo adicionado.</p>
+    );
 
   return (
     <>
-      {/* Container dinâmico: se for dono usa a lista Preta, se for cliente usa grelha */}
       <div className={isOwner ? styles.editContainer : styles.grid}>
-        {fotos.map(foto => (
-          <div 
-            key={foto.id} 
-            className={isOwner ? styles.editCard : styles.imagemWrapper}
-            onClick={() => !isOwner && setFotoAmpliada(foto.url)}
-          >
-            <img 
-              src={foto.url} 
-              alt="Trabalho do portfólio" 
-              className={isOwner ? styles.editImage : styles.imagem} 
-            />
-            {/* Lixeira Vermelha do Modo de Edição */}
-            {isOwner && (
-              <button onClick={(e) => handleDelete(e, foto.id)} className={styles.deleteBtn} title="Excluir imagem">
-                <FaTrash />
-              </button>
-            )}
-          </div>
-        ))}
+        {itens.map((item) => {
+          const ehVideo = isVideoPortfolioItem(item);
+
+          return (
+            <div
+              key={item.id}
+              className={isOwner ? styles.editCard : styles.imagemWrapper}
+              onClick={() => !isOwner && setMidiaAmpliada(item)}
+            >
+              {ehVideo ? (
+                <>
+                  <video
+                    src={item.url}
+                    controls={Boolean(isOwner)}
+                    muted={!isOwner}
+                    playsInline
+                    preload="metadata"
+                    className={isOwner ? styles.editVideo : styles.imagem}
+                  />
+                  {isOwner ? (
+                    <span className={styles.videoTag}>
+                      <FaVideo size={11} /> Vídeo
+                    </span>
+                  ) : (
+                    <div className={styles.playOverlay}>
+                      <FaPlay size={18} />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <img
+                  src={item.url}
+                  alt="Trabalho do portfólio"
+                  className={isOwner ? styles.editImage : styles.imagem}
+                />
+              )}
+
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={(e) => handleDelete(e, item)}
+                  className={styles.deleteBtn}
+                  title={ehVideo ? "Excluir vídeo" : "Excluir imagem"}
+                >
+                  <FaTrash />
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      {/* Lightbox para clientes expandirem a foto */}
-      {fotoAmpliada && (
-        <div className={styles.lightbox} onClick={() => setFotoAmpliada(null)}>
-          <button className={styles.fecharLightbox} aria-label="Fechar">
+      {midiaAmpliada && (
+        <div
+          className={styles.lightbox}
+          onClick={() => setMidiaAmpliada(null)}
+        >
+          <button
+            className={styles.fecharLightbox}
+            aria-label="Fechar"
+            onClick={() => setMidiaAmpliada(null)}
+          >
             <FaTimes />
           </button>
-          <img src={fotoAmpliada} alt="Foto ampliada" className={styles.imagemAmpliada} onClick={(e) => e.stopPropagation()}/>
+          {isVideoPortfolioItem(midiaAmpliada) ? (
+            <video
+              src={midiaAmpliada.url}
+              controls
+              autoPlay
+              playsInline
+              className={styles.videoAmpliado}
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            <img
+              src={midiaAmpliada.url}
+              alt="Foto ampliada"
+              className={styles.imagemAmpliada}
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
         </div>
       )}
     </>

@@ -17,9 +17,10 @@ interface EditServicoModalProps {
   servico: Servico;
   onClose: () => void;
   onSave: (data: UpdateServicoPayload) => void;
+  isPremium?: boolean;
 }
 
-export default function EditServicoModal({ servico, onClose, onSave }: EditServicoModalProps) {
+export default function EditServicoModal({ servico, onClose, onSave, isPremium }: EditServicoModalProps) {
   const [nomeNegocio, setNomeNegocio] = useState(servico.nomeNegocio);
   const [descricao, setDescricao] = useState(servico.descricao);
   const [categoriaId, setCategoriaId] = useState<number>(servico.categoria?.id || 0);
@@ -211,15 +212,15 @@ const handleSubmit = async (e: React.FormEvent) => {
           
           <div style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
             <h3 style={{ fontSize: '1.2rem', fontWeight: '700', marginBottom: '0.5rem', color: '#1e293b' }}>
-              Edição de Galeria de Produtos
+              Galeria de Portfólio (Fotos e Vídeos)
             </h3>
-            <p style={{ fontSize: '0.9rem', color: '#64748b', marginBottom: '1.5rem' }}>Adiciona fotos ao teu portfólio de trabalhos.</p>
+            <p style={{ fontSize: '0.9rem', color: '#64748b', marginBottom: '1.5rem' }}>Adicione fotos e vídeos ao seu portfólio de trabalhos.</p>
 
             <div style={{ marginBottom: '1.5rem' }}>
               <UploadPortfolio 
                 servicoId={servico.id} 
                 onUploadSuccess={handleUploadSuccess} 
-                isPremium={servico.usuario?.plano === "premium"} 
+                isPremium={isPremium ?? servico.usuario?.plano === "premium"} 
               />
             </div>
             

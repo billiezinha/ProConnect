@@ -16,7 +16,7 @@ export default function FalhaPage() {
         
         <button 
           className={styles.btnActionError} 
-          onClick={() => router.push("/#planos")}
+          onClick={() => router.push("/planos")}
         >
           <FaRedo /> Tentar Novamente
         </button>

@@ -13,19 +13,18 @@ export async function getUserById(id: number | string): Promise<User> {
 
 export async function getMe(): Promise<User> {
   const resp = await api.get<User>("/usuario/me");
-  let user = resp.data;
-  
-  // Workaround: O backend do Render não está retornando o campo "plano".
-  // Vamos tentar acessar uma rota premium (dashboard) para descobrir se o usuário é PRO.
-  if (user && user.plano !== "premium") {
+  const user = resp.data;
+
+  // Fallback apenas se a API não retornar o campo "plano" (nunca sobrescreve um "free" explícito)
+  if (user && typeof user.plano === "undefined") {
     try {
       await api.get("/dashboard?periodo=mes");
-      user.plano = "premium"; // Se não deu erro de permissão (403), ele é premium!
-    } catch (e) {
-      // Ignora, ele realmente é gratuito
+      user.plano = "premium";
+    } catch {
+      user.plano = "free";
     }
   }
-  
+
   return user;
 }
 
