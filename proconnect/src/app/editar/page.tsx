@@ -14,19 +14,19 @@ import UploadPortfolio from "@/components/UploadPortfolio/UploadPortfolio";
 import GaleriaPortfolio from "@/components/GaleriaPortfolio/GaleriaPortfolio";
 
 interface EditServicoModalProps {
-  servico: Servico;
-  onClose: () => void;
-  onSave: (data: UpdateServicoPayload) => void;
+  servico?: Servico;
+  onClose?: () => void;
+  onSave?: (data: UpdateServicoPayload) => void;
   isPremium?: boolean;
 }
 
 export default function EditServicoModal({ servico, onClose, onSave, isPremium }: EditServicoModalProps) {
-  const [nomeNegocio, setNomeNegocio] = useState(servico.nomeNegocio);
-  const [descricao, setDescricao] = useState(servico.descricao);
-  const [categoriaId, setCategoriaId] = useState<number>(servico.categoria?.id || 0);
+  const [nomeNegocio, setNomeNegocio] = useState(servico?.nomeNegocio ?? "");
+  const [descricao, setDescricao] = useState(servico?.descricao ?? "");
+  const [categoriaId, setCategoriaId] = useState<number>(servico?.categoria?.id || 0);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [valorPreco, setValorPreco] = useState<number>(
-    servico.preco && servico.preco.length > 0 ? servico.preco[0].precificacao : 0
+    servico?.preco && servico.preco.length > 0 ? servico.preco[0].precificacao : 0
   );
 
   const [novaLogo, setNovaLogo] = useState<File | null>(null);
@@ -50,6 +50,7 @@ export default function EditServicoModal({ servico, onClose, onSave, isPremium }
 
 const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!servico) return;
     
     // ✨ LÓGICA 1: Apaga a imagem fisicamente do Supabase se o utilizador removeu
     if (logoRemovida && !novaLogo) {
@@ -90,19 +91,21 @@ const handleSubmit = async (e: React.FormEvent) => {
       }
     };
     
-    onSave(payload as UpdateServicoPayload);
+    onSave?.(payload as UpdateServicoPayload);
   };
 
   const handleUploadSuccess = () => {
     setAtualizador(prev => prev + 1); 
   };
 
+  if (!servico) return null;
+
   return (
     <div className={styles.overlay}>
       <div className={styles.modalContent}>
         <div className={styles.modalHeader}>
           <h2>Editar Serviço</h2>
-          <button onClick={onClose} className={styles.closeBtn} aria-label="Fechar">
+          <button onClick={() => onClose?.()} className={styles.closeBtn} aria-label="Fechar">
             <HiOutlineX />
           </button>
         </div>
@@ -201,7 +204,7 @@ const handleSubmit = async (e: React.FormEvent) => {
           </div>
 
           <div className={styles.modalActions}>
-            <button type="button" onClick={onClose} className={styles.cancelBtn}>Cancelar</button>
+            <button type="button" onClick={() => onClose?.()} className={styles.cancelBtn}>Cancelar</button>
             <button type="submit" className={styles.saveBtn}>Salvar Alterações</button>
           </div>
         </form>
